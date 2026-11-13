@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slider-Generator</title>
+<style>
+:root {
+    --bg: #f3f4f6;
+    --panel: #ffffff;
+    --line: #d5d9e0;
+    --text: #1c2430;
+    --muted: #5d6877;
+    --accent: #1f5fbf;
+    --accent-dark: #174a96;
+    --danger: #b3261e;
+    --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--text);
+    background: var(--bg);
+}
+header.top {
+    padding: 18px 24px 6px;
+}
+header.top h1 { margin: 0; font-size: 1.5rem; }
+header.top p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+
+main {
+    display: grid;
+    grid-template-columns: minmax(340px, 460px) minmax(0, 1fr);
+    gap: 20px;
+    padding: 14px 24px 32px;
+    align-items: start;
+}
+@media (max-width: 980px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 24px; }
+    header.top { padding: 14px 16px 4px; }
+}
+
+section.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+}
+section.card h2 {
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+section.card h2 .step {
+    display: inline-flex;
+    width: 24px; height: 24px;
+    align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.85rem;
+    flex: none;
+}
+
+.dropzone {
+    border: 2px dashed #9aa6b8;
+    border-radius: var(--radius);
+    padding: 22px 14px;
+    text-align: center;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+.dropzone strong { display: block; font-size: 1.05rem; }
+.dropzone span { color: var(--muted); font-size: 0.9rem; }
+.dropzone:hover, .dropzone:focus-visible, body.dragging .dropzone {
+    border-color: var(--accent);
+    background: #eaf1fc;
+    outline: none;
+}
+
+details.options { margin-top: 12px; }
+details.options summary { cursor: pointer; color: var(--accent-dark); font-size: 0.92rem; }
+details.options .grid { margin-top: 10px; }
+
+.grid { display: grid; gap: 10px; }
+label.field { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+label.field input[type=text], label.field select {
+    font: inherit;
+    color: var(--text);
+    padding: 8px 10px;
+    border: 1px solid #b8c0cc;
+    border-radius: 7px;
+    background: #fff;
+    width: 100%;
+}
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.93rem; cursor: pointer; }
+label.check input { margin-top: 3px; flex: none; }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+
+.list-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin: 16px 0 6px; gap: 10px;
+}
+.list-head .count { font-weight: 600; }
+ol.slides { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+ol.slides li {
+    display: grid;
+    grid-template-columns: 22px 26px 76px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+}
+ol.slides li.drop-target { border-color: var(--accent); box-shadow: 0 -3px 0 var(--accent); }
+ol.slides li.dragging-row { opacity: 0.4; }
+ol.slides .handle { cursor: grab; color: #8591a3; text-align: center; user-select: none; font-size: 1.1rem; }
+ol.slides .nr { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-size: 0.9rem; }
+ol.slides .thumb {
+    width: 76px; height: 46px;
+    background: #fff; border: 1px solid var(--line); border-radius: 4px;
+    object-fit: contain; display: block; cursor: pointer;
+}
+ol.slides .meta { min-width: 0; display: grid; gap: 2px; }
+ol.slides .meta input {
+    font: inherit; font-size: 0.9rem; width: 100%;
+    padding: 5px 7px; border: 1px solid #b8c0cc; border-radius: 6px;
+}
+ol.slides .meta small { color: var(--muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ol.slides .acts { display: flex; gap: 2px; }
+.icon-btn {
+    font: inherit; width: 28px; height: 28px;
+    border: 1px solid transparent; border-radius: 6px;
+    background: transparent; cursor: pointer; color: #44505f;
+}
+.icon-btn:hover:not(:disabled) { background: #eef1f5; border-color: var(--line); }
+.icon-btn:disabled { opacity: 0.25; cursor: default; }
+.icon-btn.del:hover { color: var(--danger); }
+
+.btn {
+    font: inherit; font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+.btn.secondary { background: #fff; color: var(--accent-dark); }
+.btn.secondary:hover:not(:disabled) { background: #eaf1fc; }
+.btn.small { padding: 5px 10px; font-weight: 500; font-size: 0.88rem; }
+.btn.quiet { border-color: #b8c0cc; color: #44505f; background: #fff; }
+.btn.quiet:hover:not(:disabled) { background: #f1f3f6; border-color: #9aa6b8; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.export-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+
+#status {
+    margin-top: 10px; font-size: 0.9rem; min-height: 1.3em; color: var(--muted);
+    white-space: pre-line;
+}
+#status.error { color: var(--danger); }
+#status.ok { color: #1a6b35; }
+
+.preview-card { position: sticky; top: 12px; }
+.preview-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.preview-head h2 { margin: 0; }
+#preview {
+    width: 100%;
+    height: 760px;
+    max-height: calc(100vh - 150px);
+    min-height: 420px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f4f4f4;
+    display: block;
+}
+.empty-preview {
+    display: flex; align-items: center; justify-content: center;
+    height: 300px; color: var(--muted);
+    border: 1px dashed var(--line); border-radius: 8px; text-align: center; padding: 20px;
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="top">
+ <h1>Slider-Generator</h1>
+ <p>Bilder oder PDFs hineinziehen, Reihenfolge und Titel prüfen, fertigen Slider als HTML-Datei herunterladen.
+ Alles läuft lokal im Browser – es werden keine Dateien hochgeladen.</p>
+</header>
+
+<main>
+ <div class="left">
+
+  <section class="card">
+   <h2><span class="step">1</span> Bilder und PDFs</h2>
+   <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Dateien auswählen">
+    <strong>Dateien hierher ziehen</strong>
+    <span>oder klicken zum Auswählen · PNG, JPG, GIF, WebP, SVG, PDF · Einfügen mit Strg+V</span>
+   </div>
+   <input type="file" id="fileInput" multiple hidden
+          accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,application/pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.pdf">
+
+   <details class="options">
+    <summary>Import-Optionen (gelten für neu hinzugefügte Dateien)</summary>
+    <div class="grid">
+     <label class="field">PDF-Seiten umwandeln in
+      <select id="optPdfFormat">
+       <option value="image/png">PNG – gestochen scharf (Text, Grafiken)</option>
+       <option value="image/jpeg">JPG – kleinere Datei (Seiten mit Fotos)</option>
+      </select>
+     </label>
+     <label class="field">Auflösung der PDF-Seiten
+      <select id="optPdfScale">
+       <option value="2">Standard (bis 2000 × 1200 px)</option>
+       <option value="3">Hoch (bis 3000 × 1800 px, größere Datei)</option>
+      </select>
+     </label>
+     <label class="check"><input type="checkbox" id="optShrink" checked>
+      <span>Sehr große Bilder (über 2000 × 1200 px) automatisch verkleinern</span></label>
+    </div>
+   </details>
+
+   <div class="list-head" id="listHead" hidden>
+    <span class="count" id="slideCount"></span>
+    <button type="button" class="btn small quiet" id="clearBtn">Alle entfernen</button>
+   </div>
+   <ol class="slides" id="slideList"></ol>
+   <p class="hint" id="listHint" hidden>Reihenfolge per Ziehen am Griff ⠿ oder mit den Pfeilen ändern.
+    Das Textfeld ist die Bildbeschreibung (Alt-Text) für Screenreader.</p>
+  </section>
+
+  <section class="card">
+   <h2><span class="step">2</span> Einstellungen</h2>
+   <div class="grid">
+    <label class="field">Titel über dem Slider (leer = kein Titel)
+     <input type="text" id="optTitle" value="Lernkarten">
+    </label>
+    <label class="field">Dateiname (ohne Endung)
+     <input type="text" id="optName" value="" placeholder="slider">
+    </label>
+    <label class="check"><input type="checkbox" id="optCounter" checked>
+     <span>Seitenzähler anzeigen (z.&nbsp;B. „3 / 19“)</span></label>
+    <label class="check"><input type="checkbox" id="optClose" checked>
+     <span>„✖ schließen“ unter dem Slider anzeigen</span></label>
+   </div>
+  </section>
+
+  <section class="card">
+   <h2><span class="step">3</span> Herunterladen</h2>
+   <div class="export-row">
+    <button type="button" class="btn" id="exportHtmlBtn" disabled>Eine HTML-Datei</button>
+    <button type="button" class="btn secondary" id="exportZipBtn" disabled>ZIP mit Ordnerstruktur</button>
+   </div>
+   <p class="hint" style="margin-top:10px"><b>Eine HTML-Datei:</b> alles in einer Datei, überall sofort lauffähig.<br>
+    <b>ZIP:</b> Ordner mit index.html, images/ und lernkartenContainer.js – zum Hochladen auf einen Webserver.</p>
+   <div id="status" role="status" aria-live="polite"></div>
+  </section>
+
+ </div>
+
+ <div class="right">
+  <section class="card preview-card">
+   <div class="preview-head">
+    <h2>Vorschau</h2>
+    <button type="button" class="btn small quiet" id="openTabBtn" disabled>In neuem Tab öffnen</button>
+   </div>
+   <div class="empty-preview" id="emptyPreview">Noch keine Bilder.<br>Ziehe links Bilder oder PDFs hinein – die Vorschau erscheint hier.</div>
+   <iframe id="preview" title="Vorschau des Sliders" hidden></iframe>
+  </section>
+ </div>
+</main>
+
+<script>/*{{PDFJS}}*/</script>
+<script>
+'use strict';
+// Vom Build eingesetzt: Slider-Vorlage (identisch mit dem Ordner "vorlage") und PDF.js-Worker
+const TEMPLATE = /*{{TEMPLATE_JSON}}*/null;
+const PDF_WORKER_SOURCE = /*{{PDF_WORKER_JSON}}*/null;
+
+// Größe des Sliders (max-width/max-height aus slider.css)
+const BOX_W = 1000;
+const BOX_H = 600;
+
+const $ = (id) => document.getElementById(id);
+const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const slides = [];   // {id, alt, base, ext, type, blob, url, w, h, source}
+let nextId = 1;
+let busy = false;
+
+const EXT_BY_TYPE = {
+    'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
+    'image/webp': 'webp', 'image/svg+xml': 'svg'
+};
+const TYPE_BY_EXT = {
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+    webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf'
+};
+
+// ---------- Hilfsfunktionen ----------
+
+function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// JS-Literal, das gefahrlos in ein <script> eingebettet werden kann
+function jsString(s) {
+    const lineSeparators = new RegExp('[' + String.fromCharCode(0x2028, 0x2029) + ']', 'g');
+    return JSON.stringify(String(s)).replace(/</g, '\\u003c')
+        .replace(lineSeparators, (c) => '\\u' + c.charCodeAt(0).toString(16));
+}
+
+function slug(s) {
+    return String(s)
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+        .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss')
+        .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+        .replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function splitName(filename) {
+    const m = /^(.*)\.([^.]+)$/.exec(filename);
+    return m ? { stem: m[1], ext: m[2].toLowerCase() } : { stem: filename, ext: '' };
+}
+
+// "01_Lernkarte_AufgabenRW" -> "Lernkarte AufgabenRW"
+function altFromStem(stem) {
+    const t = stem.replace(/^\d+[\s._-]*/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return t || stem;
+}
+
+function fmtSize(bytes) {
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB';
+}
+
+function setStatus(text, kind) {
+    const el = $('status');
+    el.textContent = text || '';
+    el.className = kind || '';
+}
+
+function fillTemplate(tpl, values) {
+    return tpl.replace(/\{\{([A-Z]+)\}\}/g, (all, key) => (key in values ? values[key] : all));
+}
+
+function loadImage(url) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Bild konnte nicht gelesen werden'));
+        img.src = url;
+    });
+}
+
+function canvasToBlob(canvas, type) {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Bild konnte nicht erzeugt werden'))), type, 0.9);
+    });
+}
+
+function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+    });
+}
+
+function download(blob, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// ---------- Import ----------
+
+function addSlide(blob, type, base, alt, w, h, source) {
+    const typed = blob.type === type ? blob : new Blob([blob], { type });
+    slides.push({
+        id: nextId++, alt, base, ext: EXT_BY_TYPE[type] || 'png', type,
+        blob: typed, url: URL.createObjectURL(typed), w, h, source
+    });
+}
+
+async function importImage(file, type) {
+    const { stem } = splitName(file.name || 'bild');
+    let blob = file;
+    let w = 0, h = 0;
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await loadImage(url);
+        w = img.naturalWidth; h = img.naturalHeight;
+        const maxW = BOX_W * 2, maxH = BOX_H * 2;
+        const scale = Math.min(maxW / w, maxH / h);
+        if ($('optShrink').checked && scale < 1 && (type === 'image/png' || type === 'image/jpeg')) {
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(w * scale));
+            canvas.height = Math.max(1, Math.round(h * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            blob = await canvasToBlob(canvas, type);
+            w = canvas.width; h = canvas.height;
+        }
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+    addSlide(blob, type, slug(stem.replace(/^\d+[\s._-]*/, '')) || 'bild', altFromStem(stem), w, h, file.name);
+}
+
+let pdfReady = false;
+function preparePdfJs() {
+    if (pdfReady) return;
+    const workerUrl = URL.createObjectURL(new Blob([PDF_WORKER_SOURCE], { type: 'text/javascript' }));
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+    pdfReady = true;
+}
+
+async function importPdf(file) {
+    preparePdfJs();
+    const { stem } = splitName(file.name);
+    const type = $('optPdfFormat').value;
+    const factor = Number($('optPdfScale').value) || 2;
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    try {
+        for (let p = 1; p <= pdf.numPages; p++) {
+            setStatus('Wandle „' + file.name + '“ um: Seite ' + p + ' von ' + pdf.numPages + ' …');
+            const page = await pdf.getPage(p);
+            const base = page.getViewport({ scale: 1 });
+            const scale = Math.min(BOX_W * factor / base.width, BOX_H * factor / base.height);
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(viewport.width));
+            canvas.height = Math.max(1, Math.round(viewport.height));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            const blob = await canvasToBlob(canvas, type);
+            const many = pdf.numPages > 1;
+            addSlide(blob, type,
+                (slug(stem) || 'seite') + (many ? '_S' + String(p).padStart(2, '0') : ''),
+                altFromStem(stem) + (many ? ' – Seite ' + p : ''),
+                canvas.width, canvas.height,
+                file.name + (many ? ', Seite ' + p : ''));
+            page.cleanup();
+            canvas.width = canvas.height = 0;
+        }
+    } finally {
+        pdf.destroy();
+    }
+}
+
+async function addFiles(fileList) {
+    if (busy) return;
+    const files = Array.from(fileList).sort((a, b) => collator.compare(a.name, b.name));
+    if (!files.length) return;
+    busy = true;
+    updateButtons();
+    const problems = [];
+    const before = slides.length;
+    for (const file of files) {
+        const type = TYPE_BY_EXT[splitName(file.name).ext] || file.type;
+        try {
+            if (type === 'application/pdf') {
+                await importPdf(file);
+            } else if (EXT_BY_TYPE[type]) {
+                setStatus('Lese „' + file.name + '“ …');
+                await importImage(file, type);
+            } else {
+                problems.push('„' + file.name + '“: Dateityp wird nicht unterstützt.');
+            }
+        } catch (err) {
+            const pw = err && err.name === 'PasswordException';
+            problems.push('„' + file.name + '“: ' + (pw ? 'PDF ist passwortgeschützt.' : 'konnte nicht gelesen werden.'));
+            console.error(err);
+        }
+        renderList();
+    }
+    busy = false;
+    const added = slides.length - before;
+    if (problems.length) {
+        setStatus((added ? added + ' Slide(s) hinzugefügt.\n' : '') + problems.join('\n'), 'error');
+    } else {
+        setStatus(added + (added === 1 ? ' Slide hinzugefügt.' : ' Slides hinzugefügt.'), 'ok');
+    }
+    renderList();
+    schedulePreview();
+}
+
+// ---------- Liste ----------
+
+function moveSlideTo(from, to) {
+    if (from === to || from < 0 || to < 0 || from >= slides.length || to >= slides.length) return;
+    const [item] = slides.splice(from, 1);
+    slides.splice(to, 0, item);
+    renderList();
+    schedulePreview();
+}
+
+let dragId = null;
+
+function renderList() {
+    const list = $('slideList');
+    list.textContent = '';
+    slides.forEach((s, i) => {
+        const li = document.createElement('li');
+        li.dataset.id = s.id;
+
+        const handle = document.createElement('span');
+        handle.className = 'handle';
+        handle.textContent = '⠿';
+        handle.title = 'Ziehen zum Verschieben';
+        handle.draggable = true;
+        handle.addEventListener('dragstart', (e) => {
+            dragId = s.id;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(s.id));
+            e.dataTransfer.setDragImage(li, 10, 10);
+            li.classList.add('dragging-row');
+        });
+        handle.addEventListener('dragend', () => {
+            dragId = null;
+            list.querySelectorAll('li').forEach((x) => x.classList.remove('dragging-row', 'drop-target'));
+        });
+
+        const nr = document.createElement('span');
+        nr.className = 'nr';
+        nr.textContent = (i + 1) + '.';
+
+        const thumb = document.createElement('img');
+        thumb.className = 'thumb';
+        thumb.src = s.url;
+        thumb.alt = '';
+        thumb.title = 'In der Vorschau anzeigen';
+        thumb.addEventListener('click', () => showInPreview(i));
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = s.alt;
+        input.placeholder = 'Bildbeschreibung';
+        input.setAttribute('aria-label', 'Bildbeschreibung für Slide ' + (i + 1));
+        input.addEventListener('input', () => { s.alt = input.value; schedulePreview(); });
+        const small = document.createElement('small');
+        small.textContent = s.source + ' · ' + (s.w && s.h ? s.w + ' × ' + s.h + ' px · ' : '') + fmtSize(s.blob.size);
+        small.title = small.textContent;
+        meta.append(input, small);
+
+        const acts = document.createElement('div');
+        acts.className = 'acts';
+        const mk = (label, title, cls, fn, disabled) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'icon-btn' + (cls ? ' ' + cls : '');
+            b.textContent = label;
+            b.title = title;
+            b.setAttribute('aria-label', title + ' (Slide ' + (i + 1) + ')');
+            b.disabled = !!disabled;
+            b.addEventListener('click', fn);
+            return b;
+        };
+        acts.append(
+            mk('▲', 'Nach oben', '', () => moveSlideTo(i, i - 1), i === 0),
+            mk('▼', 'Nach unten', '', () => moveSlideTo(i, i + 1), i === slides.length - 1),
+            mk('✕', 'Entfernen', 'del', () => {
+                URL.revokeObjectURL(s.url);
+                slides.splice(i, 1);
+                renderList();
+                schedulePreview();
+            })
+        );
+
+        li.addEventListener('dragover', (e) => {
+            if (dragId === null) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            li.classList.add('drop-target');
+        });
+        li.addEventListener('dragleave', () => li.classList.remove('drop-target'));
+        li.addEventListener('drop', (e) => {
+            if (dragId === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const from = slides.findIndex((x) => x.id === dragId);
+            dragId = null;
+            moveSlideTo(from, i);
+        });
+
+        li.append(handle, nr, thumb, meta, acts);
+        list.appendChild(li);
+    });
+
+    const total = slides.reduce((sum, s) => sum + s.blob.size, 0);
+    $('listHead').hidden = !slides.length;
+    $('listHint').hidden = !slides.length;
+    $('slideCount').textContent = slides.length
+        ? slides.length + (slides.length === 1 ? ' Slide' : ' Slides') + ' · Bilder zusammen ' + fmtSize(total)
+        : '';
+    updateButtons();
+}
+
+function updateButtons() {
+    const off = busy || !slides.length;
+    $('exportHtmlBtn').disabled = off;
+    $('exportZipBtn').disabled = off;
+    $('openTabBtn').disabled = off;
+}
+
+// ---------- Slider erzeugen ----------
+
+function options() {
+    const title = $('optTitle').value.trim();
+    return {
+        title,
+        name: slug($('optName').value.trim()) || slug(title) || 'slider',
+        counter: $('optCounter').checked,
+        close: $('optClose').checked
+    };
+}
+
+function imagesScript(entries) {
+    const lines = entries.map((e) => '{src: ' + jsString(e.src) + ', alt: ' + jsString(e.alt) + '}');
+    return 'const images = [\n' + lines.join(',\n') + '\n];';
+}
+
+// inline = true: alles in einer Datei; false: verweist auf slider.css, lernkartenContainer.js, slider.js
+function buildPage(entries, inline) {
+    const o = options();
+    const SC = 'script';
+    return fillTemplate(TEMPLATE.html, {
+        TITEL: escHtml(o.title || 'Slider'),
+        STYLE: inline
+            ? '<style>\n' + TEMPLATE.css + '</style>'
+            : '<link rel="stylesheet" href="slider.css">',
+        HEADER: o.title ? '<div class="header">\n <h1>' + escHtml(o.title) + '</h1>\n</div>\n' : '',
+        ZAEHLER: o.counter ? ' <div class="counter" id="counter" aria-live="polite"></div>' : '',
+        FOOTER: o.close
+            ? '\n<div class="footer">\n <p id="close" onclick="window.close();">&#10006; schließen</p>\n</div>\n'
+            : '',
+        SKRIPTE: inline
+            ? '<' + SC + '>\n' + imagesScript(entries) + '\n</' + SC + '>\n<' + SC + '>\n' + TEMPLATE.js + '</' + SC + '>'
+            : '<' + SC + ' src="lernkartenContainer.js"></' + SC + '>\n<' + SC + ' src="slider.js"></' + SC + '>'
+    });
+}
+
+async function buildSingleHtml() {
+    const entries = [];
+    for (const s of slides) {
+        entries.push({ src: await blobToDataUrl(s.blob), alt: s.alt });
+    }
+    return buildPage(entries, true);
+}
+
+function zipImageNames() {
+    const digits = Math.max(2, String(slides.length).length);
+    return slides.map((s, i) => 'images/' + String(i + 1).padStart(digits, '0') + '_' + s.base + '.' + s.ext);
+}
+
+// ---------- Vorschau ----------
+
+let previewTimer = null;
+let previewIndex = 0;
+
+function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 250);
+}
+
+function renderPreview() {
+    const frame = $('preview');
+    const has = slides.length > 0;
+    frame.hidden = !has;
+    $('emptyPreview').hidden = has;
+    if (!has) { frame.removeAttribute('srcdoc'); return; }
+    // Vorschau nutzt direkte Bild-Verweise statt eingebetteter Daten (schneller)
+    const html = buildPage(slides.map((s) => ({ src: s.url, alt: s.alt })), true);
+    const start = Math.min(previewIndex, slides.length - 1);
+    frame.onload = () => jumpPreview(start);
+    frame.srcdoc = html;
+}
+
+function jumpPreview(index) {
+    try {
+        const doc = $('preview').contentDocument;
+        if (!doc) return;
+        const slider = doc.getElementById('slider');
+        slider.style.transition = 'none';
+        doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+        for (let i = 0; i < index; i++) {
+            doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+        }
+        void slider.offsetWidth;
+        slider.style.transition = '';
+    } catch (e) { /* Vorschau nicht erreichbar – unkritisch */ }
+}
+
+function showInPreview(index) {
+    previewIndex = index;
+    jumpPreview(index);
+}
+
+// ---------- ZIP (unkomprimiert; Bilder sind bereits komprimiert) ----------
+
+const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c >>> 0;
+    }
+    return t;
+})();
+
+function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// files: [{name: "ordner/datei", data: Uint8Array}]
+function makeZip(files) {
+    const enc = new TextEncoder();
+    const now = new Date();
+    const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+    for (const f of files) {
+        const name = enc.encode(f.name);
+        const crc = crc32(f.data);
+        const local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true);
+        local.setUint16(4, 20, true);
+        local.setUint16(6, 0x0800, true);   // Dateinamen in UTF-8
+        local.setUint16(8, 0, true);        // gespeichert, nicht komprimiert
+        local.setUint16(10, dosTime, true);
+        local.setUint16(12, dosDate, true);
+        local.setUint32(14, crc, true);
+        local.setUint32(18, f.data.length, true);
+        local.setUint32(22, f.data.length, true);
+        local.setUint16(26, name.length, true);
+        local.setUint16(28, 0, true);
+        parts.push(local.buffer, name, f.data);
+
+        const cen = new DataView(new ArrayBuffer(46));
+        cen.setUint32(0, 0x02014b50, true);
+        cen.setUint16(4, 20, true);
+        cen.setUint16(6, 20, true);
+        cen.setUint16(8, 0x0800, true);
+        cen.setUint16(10, 0, true);
+        cen.setUint16(12, dosTime, true);
+        cen.setUint16(14, dosDate, true);
+        cen.setUint32(16, crc, true);
+        cen.setUint32(20, f.data.length, true);
+        cen.setUint32(24, f.data.length, true);
+        cen.setUint16(28, name.length, true);
+        cen.setUint32(42, offset, true);
+        central.push(cen.buffer, name);
+        offset += 30 + name.length + f.data.length;
+    }
+    const centralSize = central.reduce((n, p) => n + (p.byteLength !== undefined ? p.byteLength : p.length), 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
+
+// ---------- Export ----------
+
+async function exportHtml() {
+    if (busy || !slides.length) return;
+    busy = true; updateButtons();
+    try {
+        setStatus('Erzeuge HTML-Datei …');
+        const o = options();
+        const html = await buildSingleHtml();
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        download(blob, o.name + '.html');
+        setStatus('Fertig: ' + o.name + '.html (' + fmtSize(blob.size) + ') wurde heruntergeladen.', 'ok');
+    } catch (err) {
+        console.error(err);
+        setStatus('Die HTML-Datei konnte nicht erzeugt werden.', 'error');
+    }
+    busy = false; updateButtons();
+}
+
+async function exportZip() {
+    if (busy || !slides.length) return;
+    busy = true; updateButtons();
+    try {
+        setStatus('Erzeuge ZIP …');
+        const o = options();
+        const enc = new TextEncoder();
+        const names = zipImageNames();
+        const entries = slides.map((s, i) => ({ src: names[i], alt: s.alt }));
+        const container =
+            '// Bild-URLs und Alt-Texte des Sliders\n' +
+            '// Zeilen ergänzen/entfernen: muss mit den Dateien im Ordner "images" übereinstimmen.\n' +
+            '// ACHTUNG: letzte Zeile immer OHNE Komma am Ende!\n' +
+            imagesScript(entries) + '\n';
+        const root = o.name + '/';
+        const files = [
+            { name: root + 'index.html', data: enc.encode(buildPage(entries, false)) },
+            { name: root + 'slider.css', data: enc.encode(TEMPLATE.css) },
+            { name: root + 'slider.js', data: enc.encode(TEMPLATE.js) },
+            { name: root + 'lernkartenContainer.js', data: enc.encode(container) }
+        ];
+        for (let i = 0; i < slides.length; i++) {
+            files.push({ name: root + names[i], data: new Uint8Array(await slides[i].blob.arrayBuffer()) });
+        }
+        const blob = makeZip(files);
+        download(blob, o.name + '.zip');
+        setStatus('Fertig: ' + o.name + '.zip (' + fmtSize(blob.size) + ') wurde heruntergeladen.', 'ok');
+    } catch (err) {
+        console.error(err);
+        setStatus('Das ZIP konnte nicht erzeugt werden.', 'error');
+    }
+    busy = false; updateButtons();
+}
+
+async function openInTab() {
+    if (busy || !slides.length) return;
+    const tab = window.open('', '_blank');
+    const html = await buildSingleHtml();
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    if (tab) { tab.location.href = url; } else { setStatus('Der Browser hat das neue Fenster blockiert.', 'error'); }
+}
+
+// ---------- Ereignisse ----------
+
+const dropzone = $('dropzone');
+const fileInput = $('fileInput');
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+});
+fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragDepth++; document.body.classList.add('dragging'); } });
+window.addEventListener('dragleave', (e) => {
+    if (hasFiles(e)) { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove('dragging'); }
+});
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+window.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove('dragging');
+    addFiles(e.dataTransfer.files);
+});
+window.addEventListener('paste', (e) => {
+    const files = e.clipboardData ? Array.from(e.clipboardData.files || []) : [];
+    if (files.length) { e.preventDefault(); addFiles(files); }
+});
+
+$('clearBtn').addEventListener('click', () => {
+    slides.forEach((s) => URL.revokeObjectURL(s.url));
+    slides.length = 0;
+    previewIndex = 0;
+    setStatus('');
+    renderList();
+    schedulePreview();
+});
+['optTitle', 'optName'].forEach((id) => $(id).addEventListener('input', schedulePreview));
+['optCounter', 'optClose'].forEach((id) => $(id).addEventListener('change', schedulePreview));
+$('exportHtmlBtn').addEventListener('click', exportHtml);
+$('exportZipBtn').addEventListener('click', exportZip);
+$('openTabBtn').addEventListener('click', openInTab);
+
+renderList();
+</script>
+</body>
+</html>

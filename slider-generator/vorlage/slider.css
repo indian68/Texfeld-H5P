@@ -1,0 +1,136 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background-color: #f4f4f4;
+}
+
+.header, .footer {
+    text-align: center;
+    width: 100%;
+    margin: 10px 0;
+}
+
+.header {
+    font-size: 1em;
+}
+
+.slider-container {
+    position: relative;
+    width: calc(100% - 40px); /* 20px Rand links & rechts */
+    max-width: 1000px; /* Maximale Breite */
+    height: calc(100vh - 160px); /* Abstand für Header und Footer */
+    max-height: 600px; /* Maximale Höhe */
+    overflow: hidden;
+    background-color: #fff; /* Falls das Bild kleiner ist, weißer Hintergrund */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px; /* Abgerundete Ecken für schönes Design */
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    touch-action: pan-y; /* Wischen links/rechts blättert, hoch/runter scrollt */
+}
+
+.slider {
+    display: flex;
+    transition: transform 0.5s ease-in-out;
+    width: 100%;
+    height: 100%;
+}
+
+.slide {
+    min-width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+}
+
+.slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain; /* Bild bleibt vollständig sichtbar ohne Abschneiden */
+    -webkit-user-drag: none;
+    user-select: none;
+}
+
+button {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background-color: rgba(0, 0, 0, 0.5);
+    color: white;
+    border: none;
+    font-size: 2rem;
+    cursor: pointer;
+    padding: 10px;
+    border-radius: 5px;
+}
+
+button:hover {
+    background-color: rgba(0, 0, 0, 0.8);
+}
+
+.prev {
+    left: 10px;
+}
+
+.next {
+    right: 10px;
+}
+
+button:disabled {
+    display: none;
+}
+
+/* Seitenzähler, z. B. "3 / 19" */
+.counter {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: rgba(0, 0, 0, 0.5);
+    color: white;
+    font-size: 0.85rem;
+    padding: 3px 10px;
+    border-radius: 5px;
+    pointer-events: none;
+    user-select: none;
+}
+
+#close {
+    border: none;
+    font-size: 1em;
+    cursor: pointer;
+    padding: 10px 20px;
+    border-radius: 5px;
+    margin-top: 10px;
+}
+
+#close:hover {
+    background-color: #c33;
+    color: white;
+    font-weight: bold;
+}
+
+/* Media Queries für kleinere Bildschirme */
+@media screen and (max-width: 600px) {
+    button {font-size: 1.5rem; padding: 8px;}
+    .header {font-size: 0.75em;}
+    .counter {font-size: 0.75rem;}
+}
+
+@media screen and (max-width: 400px) {
+    button {font-size: 1.2rem; padding: 6px;}
+    .header {font-size: 0.5em;}
+    .counter {font-size: 0.65rem;}
+}

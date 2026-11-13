@@ -66,3 +66,10 @@ die übrigen Dateien werden trotzdem verarbeitet.
 Beim verlustfreien Schneiden wird an MP3-Frame-Grenzen getrennt. Die
 Genauigkeit liegt daher bei ca. 26 Millisekunden — für Sprach- und
 Lernaudios praktisch nicht wahrnehmbar.
+
+---
+
+# Slider-Generator
+
+Bild-Slider (Lernkarten-Format) aus Bildern und PDFs als HTML erzeugen:
+siehe [slider-generator/README.md](slider-generator/README.md).
