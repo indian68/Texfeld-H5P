@@ -33,7 +33,7 @@ header.top p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
 
 main {
     display: grid;
-    grid-template-columns: minmax(340px, 460px) minmax(0, 1fr);
+    grid-template-columns: minmax(360px, 520px) minmax(0, 1fr);
     gap: 20px;
     padding: 14px 24px 32px;
     align-items: start;
@@ -113,7 +113,10 @@ ol.slides { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 ol.slides li {
     display: grid;
     grid-template-columns: 22px 26px 76px minmax(0, 1fr) auto;
-    gap: 8px;
+    grid-template-areas:
+        "handle nr thumb info acts"
+        "handle . fields fields fields";
+    gap: 6px 8px;
     align-items: center;
     padding: 6px 8px;
     border: 1px solid var(--line);
@@ -129,12 +132,20 @@ ol.slides .thumb {
     background: #fff; border: 1px solid var(--line); border-radius: 4px;
     object-fit: contain; display: block; cursor: pointer;
 }
-ol.slides .meta { min-width: 0; display: grid; gap: 2px; }
-ol.slides .meta input {
-    font: inherit; font-size: 0.9rem; width: 100%;
-    padding: 5px 7px; border: 1px solid #b8c0cc; border-radius: 6px;
+ol.slides .handle { grid-area: handle; align-self: start; padding-top: 12px; }
+ol.slides .nr { grid-area: nr; }
+ol.slides .thumb { grid-area: thumb; }
+ol.slides .info { grid-area: info; min-width: 0; color: var(--muted); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ol.slides .acts { grid-area: acts; }
+ol.slides .meta { grid-area: fields; min-width: 0; display: grid; gap: 4px; }
+ol.slides .meta label { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px; align-items: start; }
+ol.slides .meta label span { font-size: 0.75rem; color: var(--muted); padding-top: 6px; }
+ol.slides .meta input, ol.slides .meta textarea {
+    font: inherit; font-size: 0.88rem; width: 100%;
+    padding: 4px 7px; border: 1px solid #b8c0cc; border-radius: 6px;
 }
-ol.slides .meta small { color: var(--muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ol.slides .meta textarea { resize: vertical; min-height: 30px; line-height: 1.35; }
+ol.slides .meta textarea:placeholder-shown { border-style: dashed; }
 ol.slides .acts { display: flex; gap: 2px; }
 .icon-btn {
     font: inherit; width: 28px; height: 28px;
@@ -161,6 +172,7 @@ ol.slides .acts { display: flex; gap: 2px; }
 .btn.quiet { border-color: #b8c0cc; color: #44505f; background: #fff; }
 .btn.quiet:hover:not(:disabled) { background: #f1f3f6; border-color: #9aa6b8; }
 .btn:disabled { opacity: 0.45; cursor: default; }
+.text-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .export-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 
 #status {
@@ -236,8 +248,14 @@ ol.slides .acts { display: flex; gap: 2px; }
     <button type="button" class="btn small quiet" id="clearBtn">Alle entfernen</button>
    </div>
    <ol class="slides" id="slideList"></ol>
-   <p class="hint" id="listHint" hidden>Reihenfolge per Ziehen am Griff ⠿ oder mit den Pfeilen ändern.
-    Das Textfeld ist die Bildbeschreibung (Alt-Text) für Screenreader.</p>
+   <p class="hint" id="listHint" hidden>Reihenfolge per Ziehen am Griff ⠿ oder mit den Pfeilen ändern.<br>
+    <b>Titel</b> erscheint im Inhaltsverzeichnis. <b>ALT-Text</b> beschreibt das Bild für Screenreader
+    und Suchmaschinen – bleibt er leer, wird der Titel verwendet.</p>
+   <div class="text-tools" id="textTools" hidden>
+    <button type="button" class="btn small quiet" id="csvExportBtn">Titel/ALT-Texte als CSV speichern</button>
+    <button type="button" class="btn small quiet" id="csvImportBtn">Titel/ALT-Texte aus CSV laden</button>
+    <input type="file" id="csvInput" accept=".csv,text/csv,text/plain" hidden>
+   </div>
   </section>
 
   <section class="card">
@@ -249,6 +267,8 @@ ol.slides .acts { display: flex; gap: 2px; }
     <label class="field">Dateiname (ohne Endung)
      <input type="text" id="optName" value="" placeholder="slider">
     </label>
+    <label class="check"><input type="checkbox" id="optToc" checked>
+     <span>Inhaltsverzeichnis anzeigen (Knopf „☰ Inhalt“ oben links im Slider)</span></label>
     <label class="check"><input type="checkbox" id="optCounter" checked>
      <span>Seitenzähler anzeigen (z.&nbsp;B. „3 / 19“)</span></label>
     <label class="check"><input type="checkbox" id="optClose" checked>
@@ -294,7 +314,7 @@ const BOX_H = 600;
 
 const $ = (id) => document.getElementById(id);
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
-const slides = [];   // {id, alt, base, ext, type, blob, url, w, h, source}
+const slides = [];   // {id, title, alt, base, ext, type, blob, url, w, h, source}
 let nextId = 1;
 let busy = false;
 
@@ -390,10 +410,10 @@ function download(blob, filename) {
 
 // ---------- Import ----------
 
-function addSlide(blob, type, base, alt, w, h, source) {
+function addSlide(blob, type, base, title, w, h, source) {
     const typed = blob.type === type ? blob : new Blob([blob], { type });
     slides.push({
-        id: nextId++, alt, base, ext: EXT_BY_TYPE[type] || 'png', type,
+        id: nextId++, title, alt: '', base, ext: EXT_BY_TYPE[type] || 'png', type,
         blob: typed, url: URL.createObjectURL(typed), w, h, source
     });
 }
@@ -553,16 +573,38 @@ function renderList() {
 
         const meta = document.createElement('div');
         meta.className = 'meta';
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.value = s.alt;
-        input.placeholder = 'Bildbeschreibung';
-        input.setAttribute('aria-label', 'Bildbeschreibung für Slide ' + (i + 1));
-        input.addEventListener('input', () => { s.alt = input.value; schedulePreview(); });
-        const small = document.createElement('small');
+        const titleLabel = document.createElement('label');
+        const titleCaption = document.createElement('span');
+        titleCaption.textContent = 'Titel';
+        const titleInput = document.createElement('input');
+        titleInput.type = 'text';
+        titleInput.value = s.title;
+        titleInput.placeholder = 'Lernkarte ' + (i + 1);
+        titleInput.setAttribute('aria-label', 'Titel von Slide ' + (i + 1));
+        titleLabel.append(titleCaption, titleInput);
+
+        const altLabel = document.createElement('label');
+        const altCaption = document.createElement('span');
+        altCaption.textContent = 'ALT-Text';
+        const altInput = document.createElement('textarea');
+        altInput.rows = 1;
+        altInput.value = s.alt;
+        altInput.placeholder = 'leer = wie Titel';
+        altInput.setAttribute('aria-label', 'ALT-Text von Slide ' + (i + 1));
+        altLabel.append(altCaption, altInput);
+        const fitAlt = () => {
+            altInput.style.height = 'auto';
+            altInput.style.height = Math.min(altInput.scrollHeight + 2, 140) + 'px';
+        };
+        requestAnimationFrame(fitAlt);
+
+        titleInput.addEventListener('input', () => { s.title = titleInput.value; schedulePreview(); });
+        altInput.addEventListener('input', () => { s.alt = altInput.value; fitAlt(); schedulePreview(); });
+        const small = document.createElement('span');
+        small.className = 'info';
         small.textContent = s.source + ' · ' + (s.w && s.h ? s.w + ' × ' + s.h + ' px · ' : '') + fmtSize(s.blob.size);
         small.title = small.textContent;
-        meta.append(input, small);
+        meta.append(titleLabel, altLabel);
 
         const acts = document.createElement('div');
         acts.className = 'acts';
@@ -604,13 +646,14 @@ function renderList() {
             moveSlideTo(from, i);
         });
 
-        li.append(handle, nr, thumb, meta, acts);
+        li.append(handle, nr, thumb, small, acts, meta);
         list.appendChild(li);
     });
 
     const total = slides.reduce((sum, s) => sum + s.blob.size, 0);
     $('listHead').hidden = !slides.length;
     $('listHint').hidden = !slides.length;
+    $('textTools').hidden = !slides.length;
     $('slideCount').textContent = slides.length
         ? slides.length + (slides.length === 1 ? ' Slide' : ' Slides') + ' · Bilder zusammen ' + fmtSize(total)
         : '';
@@ -632,16 +675,26 @@ function options() {
         title,
         name: slug($('optName').value.trim()) || slug(title) || 'slider',
         counter: $('optCounter').checked,
+        toc: $('optToc').checked,
         close: $('optClose').checked
     };
 }
 
 function imagesScript(entries) {
-    const lines = entries.map((e) => '{src: ' + jsString(e.src) + ', alt: ' + jsString(e.alt) + '}');
+    const lines = entries.map((e) =>
+        '{src: ' + jsString(e.src) + ', titel: ' + jsString(e.titel) + ', alt: ' + jsString(e.alt) + '}');
     return 'const images = [\n' + lines.join(',\n') + '\n];';
 }
 
 // inline = true: alles in einer Datei; false: verweist auf slider.css, lernkartenContainer.js, slider.js
+const TOC_HTML = TEMPLATE.toc.replace(/\s+$/, '');
+
+// Titel und ALT-Text, wie sie im Slider landen
+function texts(s, i) {
+    const titel = s.title.trim() || ('Lernkarte ' + (i + 1));
+    return { titel, alt: s.alt.trim() || titel };
+}
+
 function buildPage(entries, inline) {
     const o = options();
     const SC = 'script';
@@ -652,6 +705,7 @@ function buildPage(entries, inline) {
             : '<link rel="stylesheet" href="slider.css">',
         HEADER: o.title ? '<div class="header">\n <h1>' + escHtml(o.title) + '</h1>\n</div>\n' : '',
         ZAEHLER: o.counter ? ' <div class="counter" id="counter" aria-live="polite"></div>' : '',
+        INHALT: o.toc ? TOC_HTML : '',
         FOOTER: o.close
             ? '\n<div class="footer">\n <p id="close" onclick="window.close();">&#10006; schließen</p>\n</div>\n'
             : '',
@@ -663,8 +717,8 @@ function buildPage(entries, inline) {
 
 async function buildSingleHtml() {
     const entries = [];
-    for (const s of slides) {
-        entries.push({ src: await blobToDataUrl(s.blob), alt: s.alt });
+    for (let i = 0; i < slides.length; i++) {
+        entries.push({ src: await blobToDataUrl(slides[i].blob), ...texts(slides[i], i) });
     }
     return buildPage(entries, true);
 }
@@ -691,7 +745,11 @@ function renderPreview() {
     $('emptyPreview').hidden = has;
     if (!has) { frame.removeAttribute('srcdoc'); return; }
     // Vorschau nutzt direkte Bild-Verweise statt eingebetteter Daten (schneller)
-    const html = buildPage(slides.map((s) => ({ src: s.url, alt: s.alt })), true);
+    const html = buildPage(slides.map((s, i) => ({ src: s.url, ...texts(s, i) })), true);
+    try {   // aktuell angezeigte Karte beibehalten
+        const shown = frame.contentDocument && frame.contentDocument.querySelector('.slide[aria-hidden=false]');
+        if (shown) previewIndex = Array.prototype.indexOf.call(shown.parentNode.children, shown);
+    } catch (e) { /* unkritisch */ }
     const start = Math.min(previewIndex, slides.length - 1);
     frame.onload = () => jumpPreview(start);
     frame.srcdoc = html;
@@ -701,12 +759,11 @@ function jumpPreview(index) {
     try {
         const doc = $('preview').contentDocument;
         if (!doc) return;
+        const win = $('preview').contentWindow;
         const slider = doc.getElementById('slider');
+        if (!slider || !win.zeigeLernkarte) return;
         slider.style.transition = 'none';
-        doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
-        for (let i = 0; i < index; i++) {
-            doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-        }
+        win.zeigeLernkarte(index);
         void slider.offsetWidth;
         slider.style.transition = '';
     } catch (e) { /* Vorschau nicht erreichbar – unkritisch */ }
@@ -814,9 +871,9 @@ async function exportZip() {
         const o = options();
         const enc = new TextEncoder();
         const names = zipImageNames();
-        const entries = slides.map((s, i) => ({ src: names[i], alt: s.alt }));
+        const entries = slides.map((s, i) => ({ src: names[i], ...texts(s, i) }));
         const container =
-            '// Bild-URLs und Alt-Texte des Sliders\n' +
+            '// Bild-URLs, Titel (Inhaltsverzeichnis) und ALT-Texte des Sliders\n' +
             '// Zeilen ergänzen/entfernen: muss mit den Dateien im Ordner "images" übereinstimmen.\n' +
             '// ACHTUNG: letzte Zeile immer OHNE Komma am Ende!\n' +
             imagesScript(entries) + '\n';
@@ -838,6 +895,71 @@ async function exportZip() {
         setStatus('Das ZIP konnte nicht erzeugt werden.', 'error');
     }
     busy = false; updateButtons();
+}
+
+// ---------- Titel/ALT-Texte als CSV (für Excel) ----------
+
+function csvCell(v) {
+    const t = String(v);
+    return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+
+function parseCsv(text) {
+    text = text.replace(/^﻿/, '');
+    const firstLine = text.split(/\r?\n/)[0] || '';
+    const sep = (firstLine.match(/;/g) || []).length >= (firstLine.match(/,/g) || []).length ? ';' : ',';
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) {
+            if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+            else if (c === '"') { quoted = false; }
+            else { cell += c; }
+        } else if (c === '"') { quoted = true; }
+        else if (c === sep) { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cell); rows.push(row); row = []; cell = '';
+        } else { cell += c; }
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((x) => x.trim() !== ''));
+}
+
+function exportCsv() {
+    const lines = [['nr', 'datei', 'titel', 'alt'].join(';')];
+    slides.forEach((s, i) => lines.push([i + 1, s.source, s.title, s.alt].map(csvCell).join(';')));
+    const blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    download(blob, options().name + '_texte.csv');
+    setStatus('Texte gespeichert. In Excel bearbeiten, als CSV speichern und hier wieder laden.', 'ok');
+}
+
+async function importCsv(file) {
+    try {
+        const rows = parseCsv(await file.text());
+        const head = (rows.shift() || []).map((h) => h.trim().toLowerCase());
+        const col = (name) => head.indexOf(name);
+        const cNr = col('nr'), cFile = col('datei'), cTitle = col('titel'), cAlt = col('alt');
+        if (cTitle < 0 && cAlt < 0) throw new Error('Spalten „titel“ oder „alt“ fehlen');
+        let hits = 0;
+        rows.forEach((r) => {
+            let s = null;
+            const nr = cNr >= 0 ? parseInt(r[cNr], 10) : NaN;
+            if (!isNaN(nr) && slides[nr - 1]) s = slides[nr - 1];
+            else if (cFile >= 0) s = slides.find((x) => x.source.toLowerCase() === String(r[cFile] || '').trim().toLowerCase());
+            if (!s) return;
+            if (cTitle >= 0 && r[cTitle] !== undefined) s.title = r[cTitle].trim();
+            if (cAlt >= 0 && r[cAlt] !== undefined) s.alt = r[cAlt].trim();
+            hits++;
+        });
+        renderList();
+        schedulePreview();
+        setStatus(hits + ' von ' + slides.length + ' Slides aus der CSV übernommen.', hits ? 'ok' : 'error');
+    } catch (err) {
+        console.error(err);
+        setStatus('Die CSV-Datei konnte nicht gelesen werden' + (err && err.message ? ': ' + err.message : '.'), 'error');
+    }
 }
 
 async function openInTab() {
@@ -886,10 +1008,17 @@ $('clearBtn').addEventListener('click', () => {
     schedulePreview();
 });
 ['optTitle', 'optName'].forEach((id) => $(id).addEventListener('input', schedulePreview));
-['optCounter', 'optClose'].forEach((id) => $(id).addEventListener('change', schedulePreview));
+['optCounter', 'optClose', 'optToc'].forEach((id) => $(id).addEventListener('change', schedulePreview));
 $('exportHtmlBtn').addEventListener('click', exportHtml);
 $('exportZipBtn').addEventListener('click', exportZip);
 $('openTabBtn').addEventListener('click', openInTab);
+$('csvExportBtn').addEventListener('click', exportCsv);
+$('csvImportBtn').addEventListener('click', () => $('csvInput').click());
+$('csvInput').addEventListener('change', () => {
+    const f = $('csvInput').files[0];
+    $('csvInput').value = '';
+    if (f) importCsv(f);
+});
 
 renderList();
 </script>

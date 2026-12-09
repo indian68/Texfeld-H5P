@@ -6,7 +6,15 @@ abgerundeten Ecken, max. 1000 × 600 px, Pfeile links/rechts, passt sich
 kleineren Bildschirmen an).
 
 Zusätzlich zum Original: Blättern mit Pfeiltasten und per Wischen,
-Seitenzähler („3 / 19“), frei wählbarer Titel.
+Seitenzähler („3 / 19“), frei wählbarer Titel, **Inhaltsverzeichnis** zum
+direkten Springen zu jeder Lernkarte und **ALT-Texte** für jedes Bild.
+
+### Inhaltsverzeichnis im Slider
+
+Oben links im Slider sitzt der Knopf **☰ Inhalt**. Er öffnet von links eine
+Liste aller Lernkarten (Nummer, kleines Vorschaubild, Titel); ein Klick springt
+direkt zur gewählten Karte. Ab 9 Karten gibt es oben ein Suchfeld. Bedienung per
+Tastatur: Pfeil hoch/runter, Enter, Esc schließt. Abschaltbar.
 
 Es gibt zwei Wege – beide liefern dasselbe Ergebnis:
 
@@ -23,7 +31,13 @@ Es gibt zwei Wege – beide liefern dasselbe Ergebnis:
    oder klicken zum Auswählen, oder Bild mit Strg+V einfügen.
    Jede PDF-Seite wird ein eigener Slide.
 3. Reihenfolge per Ziehen oder mit ▲ ▼ ändern, nicht benötigte Slides mit ✕
-   entfernen, Bildbeschreibungen (Alt-Texte) anpassen.
+   entfernen. Je Slide gibt es zwei Felder:
+   - **Titel** – erscheint im Inhaltsverzeichnis (Vorschlag aus dem Dateinamen)
+   - **ALT-Text** – Bildbeschreibung für Screenreader; leer = wie Titel
+
+   Bei vielen Karten bequemer: **„Titel/ALT-Texte als CSV speichern“**, in Excel
+   ausfüllen, als CSV speichern und mit **„… aus CSV laden“** zurückholen
+   (Zuordnung über die Spalte `nr`).
 4. Titel und Dateinamen eintragen, Vorschau prüfen.
 5. Herunterladen:
    - **Eine HTML-Datei** – alles ist in einer Datei eingebettet; sie läuft
@@ -34,7 +48,7 @@ Es gibt zwei Wege – beide liefern dasselbe Ergebnis:
      `lernkartenContainer.js` angepasst werden.
 
 Mehrere Dateien werden nach Dateinamen sortiert (`2_…` vor `10_…`); eine
-führende Nummer wie `01_` wird für die Bildbeschreibung entfernt.
+führende Nummer wie `01_` wird für den Titel-Vorschlag entfernt.
 
 **Import-Optionen** (aufklappbar): PDF-Seiten als PNG (scharf) oder JPG
 (kleiner), Auflösung Standard/Hoch, sehr große Bilder automatisch verkleinern.
@@ -66,7 +80,8 @@ python3 slider_erstellen.py --stapel alle_slider/ --ausgabe fertig/
 | `--format html\|zip\|ordner` | eine HTML-Datei (Standard), ZIP oder entpackter Ordner |
 | `--ausgabe ORDNER` | Zielordner |
 | `--stapel ORDNER` | viele Slider in einem Durchlauf |
-| `--texte datei.csv` | eigene Bildbeschreibungen, Spalten `datei,alt` (für PDF-Seiten `skript.pdf#3`) |
+| `--texte datei.csv` | eigene Titel und ALT-Texte (siehe unten) |
+| `--ohne-inhalt` | kein Inhaltsverzeichnis |
 | `--ohne-zaehler` | keinen Seitenzähler anzeigen |
 | `--ohne-schliessen` | „✖ schließen“ nicht anzeigen |
 | `--pdf-format png\|jpg` | Bildformat für PDF-Seiten |
@@ -74,19 +89,38 @@ python3 slider_erstellen.py --stapel alle_slider/ --ausgabe fertig/
 
 Anders als das Browser-Tool verkleinert das Skript übergroße Bilder nicht.
 
+**Titel und ALT-Texte per CSV** (Komma oder Semikolon, z. B. aus Excel):
+
+```csv
+datei;titel;alt
+01_Lernkarte_AufgabenRW.png;Aufgaben des Rechnungswesens;Mindmap mit den vier Aufgaben …
+skript.pdf;Übungsskript;
+skript.pdf#2;Sonderseite;Tabelle mit …
+```
+
+- Leerer Titel → Vorschlag aus dem Dateinamen; leerer ALT-Text → wie Titel.
+- `skript.pdf` setzt den Titel für alle Seiten („Übungsskript – Seite 1“ …),
+  `skript.pdf#2` gilt nur für Seite 2.
+- Eine im Browser-Tool gespeicherte CSV funktioniert hier ebenfalls.
+
 ## Hinweise
 
 - Bilder werden immer vollständig gezeigt (nie beschnitten). Querformat nutzt
   die Fläche am besten; hochformatige PDF-Seiten werden entsprechend schmal.
-- Der Seitenzähler liegt unten mittig über dem Bild. Reicht ein Bild bis ganz
-  an den unteren Rand, kann er etwas verdecken – dann einfach abschalten.
+- Der Knopf „☰ Inhalt“ liegt oben links über dem Bild, der Seitenzähler unten
+  mittig. Beide können bei Bildern, die bis an den Rand reichen, etwas
+  verdecken – bei Bedarf abschalten.
 - „✖ schließen“ funktioniert wie im Original nur, wenn der Slider von einer
   anderen Seite als neues Fenster geöffnet wurde.
 
 ## Aufbau (für Anpassungen)
 
 - `vorlage/` – Aussehen und Verhalten des Sliders (`slider.css`, `slider.js`,
-  `index.html`). Beide Werkzeuge verwenden diese Vorlage.
+  `index.html`, `inhalt.html` für das Inhaltsverzeichnis). Beide Werkzeuge
+  verwenden diese Vorlage.
+- In `lernkartenContainer.js` (ZIP/Ordner) steht je Karte
+  `{src: "…", titel: "…", alt: "…"}` – dort lassen sich Titel und ALT-Texte auch
+  nachträglich ändern.
 - `src/tool.html` – Quelltext des Browser-Tools; `src/vendor/` enthält PDF.js
   3.11.174 (Apache-2.0-Lizenz) zum Lesen von PDFs.
 - Nach Änderungen an `vorlage/` oder `src/tool.html` das Browser-Tool neu

@@ -1,4 +1,5 @@
-// Slider-Steuerung. Erwartet das Array "images" ([{src: "...", alt: "..."}, ...]).
+// Slider-Steuerung. Erwartet das Array "images" ([{src: "...", alt: "...", titel: "..."}, ...]).
+// "titel" erscheint im Inhaltsverzeichnis, "alt" ist die Bildbeschreibung für Screenreader.
 (function () {
     const slider = document.getElementById('slider');
     const container = slider.parentElement;
@@ -8,20 +9,122 @@
     const slides = [];
     let currentIndex = 0;
 
+    function titelVon(image, i) {
+        return image.titel || image.alt || ('Lernkarte ' + (i + 1));
+    }
+
     // Dynamisches Erstellen der Bild-Slides
-    images.forEach((image) => {
+    images.forEach((image, i) => {
         const slide = document.createElement('div');
         slide.classList.add('slide');
 
         const img = document.createElement('img');
         img.src = image.src;
-        img.alt = image.alt;
+        img.alt = image.alt || image.titel || '';
         img.draggable = false;
 
         slide.appendChild(img);
         slider.appendChild(slide);
         slides.push(slide);
     });
+
+    // ---------- Inhaltsverzeichnis (optional) ----------
+
+    const toc = document.getElementById('toc');
+    const tocButton = document.getElementById('tocBtn');
+    const tocBackdrop = document.getElementById('tocBackdrop');
+    const tocItems = [];
+    let tocOpen = false;
+
+    if (toc && tocButton) {
+        const list = toc.querySelector('.toc-list');
+        const search = toc.querySelector('.toc-search');
+        const empty = toc.querySelector('.toc-empty');
+
+        images.forEach((image, i) => {
+            const li = document.createElement('li');
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'toc-item';
+
+            const nr = document.createElement('span');
+            nr.className = 'toc-nr';
+            nr.textContent = (i + 1) + '.';
+
+            const thumb = document.createElement('img');
+            thumb.className = 'toc-thumb';
+            thumb.src = image.src;
+            thumb.alt = '';
+            thumb.loading = 'lazy';
+            thumb.draggable = false;
+
+            const label = document.createElement('span');
+            label.className = 'toc-label';
+            label.textContent = titelVon(image, i);
+
+            item.append(nr, thumb, label);
+            item.addEventListener('click', () => {
+                showSlide(i);
+                closeToc();
+            });
+            li.appendChild(item);
+            list.appendChild(li);
+            tocItems.push({ li, item, text: ((i + 1) + ' ' + titelVon(image, i)).toLowerCase() });
+        });
+
+        // Suchfeld nur bei vielen Lernkarten
+        if (images.length <= 8) search.hidden = true;
+        search.addEventListener('input', () => {
+            const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+            let visible = 0;
+            tocItems.forEach((entry) => {
+                const hit = words.every((w) => entry.text.includes(w));
+                entry.li.hidden = !hit;
+                if (hit) visible++;
+            });
+            empty.hidden = visible > 0;
+        });
+
+        tocButton.addEventListener('click', () => (tocOpen ? closeToc() : openToc()));
+        toc.querySelector('.toc-close').addEventListener('click', closeToc);
+        if (tocBackdrop) tocBackdrop.addEventListener('click', closeToc);
+    } else if (tocButton) {
+        tocButton.hidden = true;
+    }
+
+    function openToc() {
+        tocOpen = true;
+        container.classList.add('toc-open');
+        tocButton.setAttribute('aria-expanded', 'true');
+        toc.removeAttribute('inert');
+        toc.setAttribute('aria-hidden', 'false');
+        const current = tocItems[currentIndex];
+        if (current) {
+            current.li.scrollIntoView({ block: 'nearest' });
+            current.item.focus({ preventScroll: true });
+        }
+    }
+
+    function closeToc() {
+        if (!tocOpen) return;
+        tocOpen = false;
+        container.classList.remove('toc-open');
+        tocButton.setAttribute('aria-expanded', 'false');
+        toc.setAttribute('inert', '');
+        toc.setAttribute('aria-hidden', 'true');
+        tocButton.focus({ preventScroll: true });
+    }
+
+    // Pfeil hoch/runter bewegt sich durch die sichtbaren Einträge
+    function moveTocFocus(step) {
+        const visible = tocItems.filter((e) => !e.li.hidden);
+        if (!visible.length) return;
+        let pos = visible.findIndex((e) => e.item === document.activeElement);
+        pos = pos < 0 ? (step > 0 ? 0 : visible.length - 1) : Math.max(0, Math.min(visible.length - 1, pos + step));
+        visible[pos].item.focus();
+    }
+
+    // ---------- Blättern ----------
 
     // Zeigt den Slide mit dem angegebenen Index (bleibt am Anfang/Ende stehen)
     function showSlide(index) {
@@ -35,6 +138,10 @@
 
         slides.forEach((slide, i) => {
             slide.setAttribute('aria-hidden', i === currentIndex ? 'false' : 'true');
+        });
+        tocItems.forEach((entry, i) => {
+            if (i === currentIndex) entry.item.setAttribute('aria-current', 'true');
+            else entry.item.removeAttribute('aria-current');
         });
 
         if (counter) {
@@ -53,6 +160,14 @@
     // Tastatur: Pfeiltasten blättern, Pos1/Ende springen zum ersten/letzten Slide
     document.addEventListener('keydown', (event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (tocOpen) {
+            if (event.key === 'Escape') { closeToc(); }
+            else if (event.key === 'ArrowDown') { moveTocFocus(1); }
+            else if (event.key === 'ArrowUp') { moveTocFocus(-1); }
+            else { return; }
+            event.preventDefault();
+            return;
+        }
         if (event.key === 'ArrowLeft') { moveSlide(-1); }
         else if (event.key === 'ArrowRight') { moveSlide(1); }
         else if (event.key === 'Home') { showSlide(0); }
@@ -65,7 +180,7 @@
     let touchStartX = null;
     let touchStartY = null;
     container.addEventListener('touchstart', (event) => {
-        if (event.touches.length !== 1) { touchStartX = null; return; }
+        if (tocOpen || event.touches.length !== 1) { touchStartX = null; return; }
         touchStartX = event.touches[0].clientX;
         touchStartY = event.touches[0].clientY;
     }, { passive: true });
@@ -78,6 +193,9 @@
             moveSlide(dx < 0 ? 1 : -1);
         }
     }, { passive: true });
+
+    // Für die Vorschau im Slider-Generator
+    window.zeigeLernkarte = showSlide;
 
     showSlide(0);
 })();

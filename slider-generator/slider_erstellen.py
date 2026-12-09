@@ -14,6 +14,7 @@ import argparse
 import base64
 import csv
 import html
+import io
 import json
 import re
 import shutil
@@ -65,18 +66,43 @@ def js_string(text):
     return json.dumps(str(text), ensure_ascii=False).replace("<", "\\u003c")
 
 
-def lade_alt_texte(pfad):
-    """CSV mit den Spalten 'datei' und 'alt' (Komma oder Semikolon)."""
+def lade_texte(pfad):
+    """CSV mit den Spalten 'datei', 'titel' und/oder 'alt' (Komma oder Semikolon).
+
+    Liefert {dateiname in Kleinbuchstaben: {"titel": ..., "alt": ...}}.
+    Einzelne PDF-Seiten werden als 'skript.pdf#3' angegeben. Eine CSV, die das
+    Browser-Tool gespeichert hat (Spalten nr;datei;titel;alt), funktioniert auch.
+    """
     if not pfad:
         return {}
     roh = Path(pfad).read_text(encoding="utf-8-sig")
-    trenner = ";" if roh.splitlines()[0].count(";") > roh.splitlines()[0].count(",") else ","
+    erste = roh.splitlines()[0] if roh.strip() else ""
+    trenner = ";" if erste.count(";") >= erste.count(",") else ","
     texte = {}
-    for zeile in csv.DictReader(roh.splitlines(), delimiter=trenner):
+    for zeile in csv.DictReader(io.StringIO(roh), delimiter=trenner):
         zeile = {(k or "").strip().lower(): (v or "").strip() for k, v in zeile.items()}
-        if zeile.get("datei"):
-            texte[zeile["datei"].lower()] = zeile.get("alt", "")
+        datei = zeile.get("datei", "").lower()
+        if not datei:
+            continue
+        # Browser-Tool schreibt "skript.pdf, Seite 3"
+        datei = re.sub(r",\s*seite\s*(\d+)$", r"#\1", datei)
+        texte[datei] = {"titel": zeile.get("titel", ""), "alt": zeile.get("alt", "")}
     return texte
+
+
+def texte_fuer(texte, schluessel, standard_titel, ersatz=None, zusatz=""):
+    """Titel und ALT-Text aus der CSV oder der Standard-Titel (ALT-Text leer = wie Titel).
+
+    Für PDF-Seiten gilt zuerst 'skript.pdf#3'; sonst der Titel von 'skript.pdf' plus
+    Seitenzusatz.
+    """
+    eintrag = texte.get(schluessel)
+    if eintrag:
+        return eintrag["titel"] or standard_titel, eintrag["alt"]
+    allgemein = texte.get(ersatz) if ersatz else None
+    if allgemein and allgemein["titel"]:
+        return allgemein["titel"] + zusatz, ""
+    return standard_titel, ""
 
 
 def pdf_seiten(pfad, faktor, mime):
@@ -115,8 +141,8 @@ def sammle_dateien(eingaben):
     return dateien
 
 
-def lade_slides(dateien, args, alt_texte):
-    """Liefert eine Liste von Slides: dict(daten, mime, ext, basis, alt)."""
+def lade_slides(dateien, args, texte):
+    """Liefert eine Liste von Slides: dict(daten, mime, ext, basis, titel, alt)."""
     slides = []
     pdf_mime = "image/jpeg" if args.pdf_format == "jpg" else "image/png"
     for datei in dateien:
@@ -125,34 +151,43 @@ def lade_slides(dateien, args, alt_texte):
             seiten = list(pdf_seiten(datei, args.pdf_qualitaet, pdf_mime))
             for nr, (daten, _, _) in enumerate(seiten, 1):
                 mehrere = len(seiten) > 1
-                schluessel = f"{datei.name}#{nr}".lower()
-                alt = alt_texte.get(schluessel) or (
-                    alt_texte.get(datei.name.lower()) or alt_aus_name(datei.stem)
-                ) + (f" – Seite {nr}" if mehrere else "")
+                zusatz = f" – Seite {nr}" if mehrere else ""
+                titel, alt = texte_fuer(
+                    texte,
+                    f"{datei.name}#{nr}".lower() if mehrere else datei.name.lower(),
+                    alt_aus_name(datei.stem) + zusatz,
+                    datei.name.lower() if mehrere else None,
+                    zusatz,
+                )
                 slides.append({
                     "daten": daten, "mime": pdf_mime,
                     "ext": "jpg" if pdf_mime == "image/jpeg" else "png",
                     "basis": (slug(datei.stem) or "seite") + (f"_S{nr:02d}" if mehrere else ""),
-                    "alt": alt,
+                    "titel": titel, "alt": alt,
                 })
         elif endung in MIME:
             slides.append({
                 "daten": datei.read_bytes(), "mime": MIME[endung],
                 "ext": "jpg" if endung == ".jpeg" else endung[1:],
                 "basis": slug(ohne_nummer(datei.stem)) or "bild",
-                "alt": alt_texte.get(datei.name.lower()) or alt_aus_name(datei.stem),
             })
+            slides[-1]["titel"], slides[-1]["alt"] = texte_fuer(
+                texte, datei.name.lower(), alt_aus_name(datei.stem))
         else:
             print(f"  übersprungen (Dateityp nicht unterstützt): {datei.name}", file=sys.stderr)
     return slides
 
 
 def images_skript(eintraege):
-    zeilen = [f"{{src: {js_string(src)}, alt: {js_string(alt)}}}" for src, alt in eintraege]
+    """eintraege: Liste von (src, titel, alt); leerer ALT-Text = Titel."""
+    zeilen = [
+        f"{{src: {js_string(src)}, titel: {js_string(titel)}, alt: {js_string(alt or titel)}}}"
+        for src, titel, alt in eintraege
+    ]
     return "const images = [\n" + ",\n".join(zeilen) + "\n];"
 
 
-def baue_seite(eintraege, inline, titel, zaehler, schliessen):
+def baue_seite(eintraege, inline, titel, zaehler, schliessen, inhalt):
     """Füllt vorlage/index.html. inline=True: alles in einer Datei."""
     css = (VORLAGE / "slider.css").read_text(encoding="utf-8")
     js = (VORLAGE / "slider.js").read_text(encoding="utf-8")
@@ -162,6 +197,7 @@ def baue_seite(eintraege, inline, titel, zaehler, schliessen):
         "STYLE": f"<style>\n{css}</style>" if inline else '<link rel="stylesheet" href="slider.css">',
         "HEADER": f'<div class="header">\n <h1>{html.escape(titel)}</h1>\n</div>\n' if titel else "",
         "ZAEHLER": ' <div class="counter" id="counter" aria-live="polite"></div>' if zaehler else "",
+        "INHALT": (VORLAGE / "inhalt.html").read_text(encoding="utf-8").rstrip("\n") if inhalt else "",
         "FOOTER": (
             '\n<div class="footer">\n <p id="close" onclick="window.close();">&#10006; schließen</p>\n</div>\n'
             if schliessen else ""
@@ -175,19 +211,19 @@ def baue_seite(eintraege, inline, titel, zaehler, schliessen):
     return re.sub(r"\{\{([A-Z]+)\}\}", lambda m: werte.get(m.group(1), m.group(0)), seite)
 
 
-def ordner_dateien(slides, titel, zaehler, schliessen):
+def ordner_dateien(slides, titel, zaehler, schliessen, inhalt):
     """Dateien der Ordnerstruktur als {relativer Pfad: bytes}."""
     stellen = max(2, len(str(len(slides))))
     namen = [f"images/{i:0{stellen}d}_{s['basis']}.{s['ext']}" for i, s in enumerate(slides, 1)]
-    eintraege = [(n, s["alt"]) for n, s in zip(namen, slides)]
+    eintraege = [(n, s["titel"], s["alt"]) for n, s in zip(namen, slides)]
     container = (
-        "// Bild-URLs und Alt-Texte des Sliders\n"
+        "// Bild-URLs, Titel (Inhaltsverzeichnis) und ALT-Texte des Sliders\n"
         '// Zeilen ergänzen/entfernen: muss mit den Dateien im Ordner "images" übereinstimmen.\n'
         "// ACHTUNG: letzte Zeile immer OHNE Komma am Ende!\n"
         + images_skript(eintraege) + "\n"
     )
     dateien = {
-        "index.html": baue_seite(eintraege, False, titel, zaehler, schliessen).encode("utf-8"),
+        "index.html": baue_seite(eintraege, False, titel, zaehler, schliessen, inhalt).encode("utf-8"),
         "slider.css": (VORLAGE / "slider.css").read_bytes(),
         "slider.js": (VORLAGE / "slider.js").read_bytes(),
         "lernkartenContainer.js": container.encode("utf-8"),
@@ -203,17 +239,18 @@ def schreibe_slider(slides, name, titel, args):
     ausgabe.mkdir(parents=True, exist_ok=True)
     zaehler = not args.ohne_zaehler
     schliessen = not args.ohne_schliessen
+    inhalt = not args.ohne_inhalt
 
     if args.format == "html":
         eintraege = [
-            (f"data:{s['mime']};base64,{base64.b64encode(s['daten']).decode('ascii')}", s["alt"])
+            (f"data:{s['mime']};base64,{base64.b64encode(s['daten']).decode('ascii')}", s["titel"], s["alt"])
             for s in slides
         ]
         ziel = ausgabe / f"{name}.html"
-        ziel.write_text(baue_seite(eintraege, True, titel, zaehler, schliessen), encoding="utf-8")
+        ziel.write_text(baue_seite(eintraege, True, titel, zaehler, schliessen, inhalt), encoding="utf-8")
         return ziel
 
-    dateien = ordner_dateien(slides, titel, zaehler, schliessen)
+    dateien = ordner_dateien(slides, titel, zaehler, schliessen, inhalt)
     if args.format == "zip":
         ziel = ausgabe / f"{name}.zip"
         with zipfile.ZipFile(ziel, "w", zipfile.ZIP_STORED) as z:
@@ -254,7 +291,9 @@ def main():
     parser.add_argument("--ausgabe", default=".", help="Zielordner (Standard: aktueller Ordner)")
     parser.add_argument("--stapel", metavar="ORDNER",
                         help="jeder Unterordner und jede PDF direkt in ORDNER wird ein eigener Slider")
-    parser.add_argument("--texte", metavar="CSV", help="CSV mit Spalten datei,alt für eigene Bildbeschreibungen")
+    parser.add_argument("--texte", metavar="CSV",
+                        help="CSV mit Spalten datei,titel,alt für eigene Titel und ALT-Texte")
+    parser.add_argument("--ohne-inhalt", action="store_true", help="kein Inhaltsverzeichnis anzeigen")
     parser.add_argument("--ohne-zaehler", action="store_true", help='keinen Seitenzähler ("3 / 19") anzeigen')
     parser.add_argument("--ohne-schliessen", action="store_true", help='"✖ schließen" nicht anzeigen')
     parser.add_argument("--pdf-format", choices=["png", "jpg"], default="png",
@@ -268,7 +307,7 @@ def main():
 
     fehler = 0
     try:
-        alt_texte = lade_alt_texte(args.texte)
+        alt_texte = lade_texte(args.texte)
         if args.stapel:
             if args.name:
                 parser.error("--name kann nicht zusammen mit --stapel verwendet werden.")

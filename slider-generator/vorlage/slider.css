@@ -107,6 +107,142 @@ button:disabled {
     user-select: none;
 }
 
+/* Inhaltsverzeichnis: Knopf oben links, Liste fährt von links herein */
+.toc-toggle {
+    top: 10px;
+    left: 10px;
+    transform: none;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    padding: 6px 10px;
+    z-index: 5;
+}
+
+.toc-backdrop {
+    position: absolute;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s, visibility 0.3s;
+    z-index: 9;
+}
+
+.toc {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(380px, 88%);
+    display: flex;
+    flex-direction: column;
+    background-color: #fff;
+    box-shadow: 4px 0 14px rgba(0, 0, 0, 0.25);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.3s ease-in-out, visibility 0.3s;
+    z-index: 10;
+}
+
+/* Beim Öffnen sofort sichtbar (damit der Fokus hineinspringen kann), beim Schließen erst nach der Animation unsichtbar */
+.toc-open .toc {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.3s ease-in-out;
+}
+
+.toc-open .toc-backdrop {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.3s;
+}
+
+.toc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 6px 14px;
+    font-weight: bold;
+}
+
+.toc button {
+    position: static;
+    transform: none;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border-radius: 5px;
+}
+
+.toc .toc-close {
+    font-size: 1.1rem;
+    padding: 4px 9px;
+}
+
+.toc .toc-close:hover,
+.toc .toc-item:hover {
+    background-color: #eee;
+}
+
+.toc-search {
+    margin: 0 10px 8px;
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 0.9rem;
+    border: 1px solid #bbb;
+    border-radius: 5px;
+}
+
+.toc-list {
+    list-style: none;
+    overflow-y: auto;
+    flex: 1;
+    padding: 0 6px 10px;
+}
+
+.toc .toc-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 6px;
+    text-align: left;
+    font-size: 0.9rem;
+}
+
+.toc .toc-item[aria-current="true"] {
+    background-color: #e3ecf9;
+    font-weight: bold;
+}
+
+.toc-nr {
+    flex: none;
+    min-width: 2em;
+    text-align: right;
+    color: #666;
+}
+
+.toc-thumb {
+    flex: none;
+    width: 56px;
+    height: 34px;
+    object-fit: contain;
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.toc-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.toc-empty {
+    padding: 4px 16px;
+    color: #666;
+    font-size: 0.9rem;
+}
+
 #close {
     border: none;
     font-size: 1em;
@@ -127,6 +263,8 @@ button:disabled {
     button {font-size: 1.5rem; padding: 8px;}
     .header {font-size: 0.75em;}
     .counter {font-size: 0.75rem;}
+    .toc-toggle-text {display: none;}
+    .toc-thumb {display: none;}
 }
 
 @media screen and (max-width: 400px) {

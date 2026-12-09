@@ -30,6 +30,7 @@ def main() -> None:
         "html": (VORLAGE / "index.html").read_text(encoding="utf-8"),
         "css": (VORLAGE / "slider.css").read_text(encoding="utf-8"),
         "js": (VORLAGE / "slider.js").read_text(encoding="utf-8"),
+        "toc": (VORLAGE / "inhalt.html").read_text(encoding="utf-8"),
     }
     replacements = {
         "/*{{PDFJS}}*/": pdfjs,
