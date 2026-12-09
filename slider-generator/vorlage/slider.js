@@ -194,6 +194,67 @@
         }
     }, { passive: true });
 
+    // ---------- ALT-Text als Tooltip (optional, nur mit Maus) ----------
+
+    const tooltip = document.getElementById('altTooltip');
+    if (tooltip && window.matchMedia && window.matchMedia('(hover: hover)').matches) {
+        let timer = null;
+        let shownFor = -1;
+
+        // Liegt der Mauszeiger auf dem sichtbaren Bild (nicht auf dem weißen Rand)?
+        function aufBild(img, x, y) {
+            const r = img.getBoundingClientRect();
+            const nw = img.naturalWidth, nh = img.naturalHeight;
+            if (!nw || !nh) return false;
+            const scale = Math.min(r.width / nw, r.height / nh);
+            const w = nw * scale, h = nh * scale;
+            const left = r.left + (r.width - w) / 2, top = r.top + (r.height - h) / 2;
+            return x >= left && x <= left + w && y >= top && y <= top + h;
+        }
+
+        function verstecken() {
+            clearTimeout(timer);
+            timer = null;
+            shownFor = -1;
+            tooltip.classList.remove('sichtbar');
+        }
+
+        function platzieren(x, y) {
+            const box = container.getBoundingClientRect();
+            const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+            let left = x - box.left + 14;
+            let top = y - box.top + 18;
+            if (left + tw > box.width - 8) left = x - box.left - tw - 14;
+            if (top + th > box.height - 8) top = y - box.top - th - 14;
+            tooltip.style.transform = 'translate(' + Math.max(8, left) + 'px, ' + Math.max(8, top) + 'px)';
+        }
+
+        container.addEventListener('mousemove', (event) => {
+            const img = slides[currentIndex] && slides[currentIndex].querySelector('img');
+            const text = images[currentIndex] ? (images[currentIndex].alt || images[currentIndex].titel || '') : '';
+            if (tocOpen || !img || !text || event.target !== img || !aufBild(img, event.clientX, event.clientY)) {
+                verstecken();
+                return;
+            }
+            if (shownFor === currentIndex) {
+                platzieren(event.clientX, event.clientY);
+                return;
+            }
+            const x = event.clientX, y = event.clientY;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                tooltip.textContent = text;
+                shownFor = currentIndex;
+                platzieren(x, y);
+                tooltip.classList.add('sichtbar');
+            }, 400);
+        });
+        container.addEventListener('mouseleave', verstecken);
+        container.addEventListener('mousedown', verstecken);
+        document.addEventListener('keydown', verstecken);
+        slider.addEventListener('transitionstart', verstecken);
+    }
+
     // Für die Vorschau im Slider-Generator
     window.zeigeLernkarte = showSlide;
 

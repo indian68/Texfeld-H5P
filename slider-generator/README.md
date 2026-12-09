@@ -7,7 +7,8 @@ kleineren Bildschirmen an).
 
 Zusätzlich zum Original: Blättern mit Pfeiltasten und per Wischen,
 Seitenzähler („3 / 19“), frei wählbarer Titel, **Inhaltsverzeichnis** zum
-direkten Springen zu jeder Lernkarte und **ALT-Texte** für jedes Bild.
+direkten Springen zu jeder Lernkarte und **ALT-Texte** für jedes Bild, die
+auf Wunsch auch als Tooltip beim Überfahren mit der Maus erscheinen.
 
 ### Inhaltsverzeichnis im Slider
 
@@ -15,6 +16,13 @@ Oben links im Slider sitzt der Knopf **☰ Inhalt**. Er öffnet von links eine
 Liste aller Lernkarten (Nummer, kleines Vorschaubild, Titel); ein Klick springt
 direkt zur gewählten Karte. Ab 9 Karten gibt es oben ein Suchfeld. Bedienung per
 Tastatur: Pfeil hoch/runter, Enter, Esc schließt. Abschaltbar.
+
+### ALT-Text als Tooltip
+
+Bleibt die Maus kurz (0,4 s) auf dem Bild, erscheint der ALT-Text in einem
+dunklen Kästchen neben dem Mauszeiger. Es folgt der Maus, verschwindet auf dem
+weißen Rand, über den Pfeilen, beim Blättern und bei geöffnetem
+Inhaltsverzeichnis. Auf Touch-Geräten gibt es keinen Tooltip. Abschaltbar.
 
 Es gibt zwei Wege – beide liefern dasselbe Ergebnis:
 
@@ -82,6 +90,7 @@ python3 slider_erstellen.py --stapel alle_slider/ --ausgabe fertig/
 | `--stapel ORDNER` | viele Slider in einem Durchlauf |
 | `--texte datei.csv` | eigene Titel und ALT-Texte (siehe unten) |
 | `--ohne-inhalt` | kein Inhaltsverzeichnis |
+| `--ohne-tooltip` | ALT-Text nicht bei Mouse-Over anzeigen |
 | `--ohne-zaehler` | keinen Seitenzähler anzeigen |
 | `--ohne-schliessen` | „✖ schließen“ nicht anzeigen |
 | `--pdf-format png\|jpg` | Bildformat für PDF-Seiten |

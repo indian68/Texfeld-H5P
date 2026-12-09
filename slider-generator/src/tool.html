@@ -269,6 +269,8 @@ ol.slides .acts { display: flex; gap: 2px; }
     </label>
     <label class="check"><input type="checkbox" id="optToc" checked>
      <span>Inhaltsverzeichnis anzeigen (Knopf „☰ Inhalt“ oben links im Slider)</span></label>
+    <label class="check"><input type="checkbox" id="optTooltip" checked>
+     <span>ALT-Text bei Mouse-Over als Tooltip anzeigen</span></label>
     <label class="check"><input type="checkbox" id="optCounter" checked>
      <span>Seitenzähler anzeigen (z.&nbsp;B. „3 / 19“)</span></label>
     <label class="check"><input type="checkbox" id="optClose" checked>
@@ -676,6 +678,7 @@ function options() {
         name: slug($('optName').value.trim()) || slug(title) || 'slider',
         counter: $('optCounter').checked,
         toc: $('optToc').checked,
+        tooltip: $('optTooltip').checked,
         close: $('optClose').checked
     };
 }
@@ -688,6 +691,8 @@ function imagesScript(entries) {
 
 // inline = true: alles in einer Datei; false: verweist auf slider.css, lernkartenContainer.js, slider.js
 const TOC_HTML = TEMPLATE.toc.replace(/\s+$/, '');
+
+const TOOLTIP_HTML = ' <div class="alt-tooltip" id="altTooltip" aria-hidden="true"></div>';
 
 // Titel und ALT-Text, wie sie im Slider landen
 function texts(s, i) {
@@ -706,6 +711,7 @@ function buildPage(entries, inline) {
         HEADER: o.title ? '<div class="header">\n <h1>' + escHtml(o.title) + '</h1>\n</div>\n' : '',
         ZAEHLER: o.counter ? ' <div class="counter" id="counter" aria-live="polite"></div>' : '',
         INHALT: o.toc ? TOC_HTML : '',
+        TOOLTIP: o.tooltip ? TOOLTIP_HTML : '',
         FOOTER: o.close
             ? '\n<div class="footer">\n <p id="close" onclick="window.close();">&#10006; schließen</p>\n</div>\n'
             : '',
@@ -1008,7 +1014,7 @@ $('clearBtn').addEventListener('click', () => {
     schedulePreview();
 });
 ['optTitle', 'optName'].forEach((id) => $(id).addEventListener('input', schedulePreview));
-['optCounter', 'optClose', 'optToc'].forEach((id) => $(id).addEventListener('change', schedulePreview));
+['optCounter', 'optClose', 'optToc', 'optTooltip'].forEach((id) => $(id).addEventListener('change', schedulePreview));
 $('exportHtmlBtn').addEventListener('click', exportHtml);
 $('exportZipBtn').addEventListener('click', exportZip);
 $('openTabBtn').addEventListener('click', openInTab);

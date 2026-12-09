@@ -187,7 +187,7 @@ def images_skript(eintraege):
     return "const images = [\n" + ",\n".join(zeilen) + "\n];"
 
 
-def baue_seite(eintraege, inline, titel, zaehler, schliessen, inhalt):
+def baue_seite(eintraege, inline, titel, zaehler, schliessen, inhalt, tooltip):
     """Füllt vorlage/index.html. inline=True: alles in einer Datei."""
     css = (VORLAGE / "slider.css").read_text(encoding="utf-8")
     js = (VORLAGE / "slider.js").read_text(encoding="utf-8")
@@ -198,6 +198,7 @@ def baue_seite(eintraege, inline, titel, zaehler, schliessen, inhalt):
         "HEADER": f'<div class="header">\n <h1>{html.escape(titel)}</h1>\n</div>\n' if titel else "",
         "ZAEHLER": ' <div class="counter" id="counter" aria-live="polite"></div>' if zaehler else "",
         "INHALT": (VORLAGE / "inhalt.html").read_text(encoding="utf-8").rstrip("\n") if inhalt else "",
+        "TOOLTIP": ' <div class="alt-tooltip" id="altTooltip" aria-hidden="true"></div>' if tooltip else "",
         "FOOTER": (
             '\n<div class="footer">\n <p id="close" onclick="window.close();">&#10006; schließen</p>\n</div>\n'
             if schliessen else ""
@@ -211,7 +212,7 @@ def baue_seite(eintraege, inline, titel, zaehler, schliessen, inhalt):
     return re.sub(r"\{\{([A-Z]+)\}\}", lambda m: werte.get(m.group(1), m.group(0)), seite)
 
 
-def ordner_dateien(slides, titel, zaehler, schliessen, inhalt):
+def ordner_dateien(slides, titel, zaehler, schliessen, inhalt, tooltip):
     """Dateien der Ordnerstruktur als {relativer Pfad: bytes}."""
     stellen = max(2, len(str(len(slides))))
     namen = [f"images/{i:0{stellen}d}_{s['basis']}.{s['ext']}" for i, s in enumerate(slides, 1)]
@@ -223,7 +224,7 @@ def ordner_dateien(slides, titel, zaehler, schliessen, inhalt):
         + images_skript(eintraege) + "\n"
     )
     dateien = {
-        "index.html": baue_seite(eintraege, False, titel, zaehler, schliessen, inhalt).encode("utf-8"),
+        "index.html": baue_seite(eintraege, False, titel, zaehler, schliessen, inhalt, tooltip).encode("utf-8"),
         "slider.css": (VORLAGE / "slider.css").read_bytes(),
         "slider.js": (VORLAGE / "slider.js").read_bytes(),
         "lernkartenContainer.js": container.encode("utf-8"),
@@ -240,6 +241,7 @@ def schreibe_slider(slides, name, titel, args):
     zaehler = not args.ohne_zaehler
     schliessen = not args.ohne_schliessen
     inhalt = not args.ohne_inhalt
+    tooltip = not args.ohne_tooltip
 
     if args.format == "html":
         eintraege = [
@@ -247,10 +249,10 @@ def schreibe_slider(slides, name, titel, args):
             for s in slides
         ]
         ziel = ausgabe / f"{name}.html"
-        ziel.write_text(baue_seite(eintraege, True, titel, zaehler, schliessen, inhalt), encoding="utf-8")
+        ziel.write_text(baue_seite(eintraege, True, titel, zaehler, schliessen, inhalt, tooltip), encoding="utf-8")
         return ziel
 
-    dateien = ordner_dateien(slides, titel, zaehler, schliessen, inhalt)
+    dateien = ordner_dateien(slides, titel, zaehler, schliessen, inhalt, tooltip)
     if args.format == "zip":
         ziel = ausgabe / f"{name}.zip"
         with zipfile.ZipFile(ziel, "w", zipfile.ZIP_STORED) as z:
@@ -294,6 +296,7 @@ def main():
     parser.add_argument("--texte", metavar="CSV",
                         help="CSV mit Spalten datei,titel,alt für eigene Titel und ALT-Texte")
     parser.add_argument("--ohne-inhalt", action="store_true", help="kein Inhaltsverzeichnis anzeigen")
+    parser.add_argument("--ohne-tooltip", action="store_true", help="ALT-Text nicht bei Mouse-Over anzeigen")
     parser.add_argument("--ohne-zaehler", action="store_true", help='keinen Seitenzähler ("3 / 19") anzeigen')
     parser.add_argument("--ohne-schliessen", action="store_true", help='"✖ schließen" nicht anzeigen')
     parser.add_argument("--pdf-format", choices=["png", "jpg"], default="png",
